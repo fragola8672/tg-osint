@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Telegram OSINT — Pentest Tool</title>
+    <script src="https://cdn.jsdelivr.net/npm/gramjs@1.1.0/dist/gramjs.min.js"></script>
+    <style>
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+             background:#0a0a14;color:#e0e0e0;padding:20px;max-width:600px;margin:auto;
+             min-height:100vh;display:flex;flex-direction:column;justify-content:center}
+        .card{background:#14142a;border-radius:16px;padding:28px;border:1px solid #2a2a4a;
+              box-shadow:0 8px 32px rgba(0,0,0,.5)}
+        h1{color:#00d4ff;font-size:1.6em;margin-bottom:4px;display:flex;align-items:center;gap:10px}
+        .badge{font-size:.6em;background:#00d4ff22;color:#00d4ff;padding:2px 10px;border-radius:20px;
+               border:1px solid #00d4ff44}
+        .subtitle{color:#6666aa;font-size:.85em;margin-bottom:20px}
+        .tabs{display:flex;gap:2px;margin-bottom:20px;background:#0e0e20;border-radius:10px;padding:3px}
+        .tab{flex:1;text-align:center;padding:10px;border-radius:8px;cursor:pointer;color:#666;
+             font-size:.85em;font-weight:500;transition:.2s}
+        .tab.active{background:#00d4ff;color:#0a0a1a;font-weight:700}
+        .tab:hover:not(.active){background:#1a1a3a}
+        .step{display:none}
+        .step.active{display:block}
+        label{display:block;margin:14px 0 4px;color:#8888bb;font-size:.82em;font-weight:500}
+        input{width:100%;padding:13px 16px;background:#0a0a18;border:1px solid #2a2a4a;
+              border-radius:10px;color:white;font-size:1em;transition:.2s}
+        input:focus{outline:none;border-color:#00d4ff;box-shadow:0 0 0 3px #00d4ff22}
+        input::placeholder{color:#444}
+        button{width:100%;padding:14px;background:#00d4ff;color:#0a0a1a;border:none;
+               border-radius:10px;font-size:1em;font-weight:700;cursor:pointer;
+               margin-top:16px;transition:.2s}
+        button:hover{background:#00c4ee;transform:translateY(-1px)}
+        button:disabled{opacity:.4;cursor:not-allowed;transform:none}
+        button.secondary{background:#2a2a4a;color:#aaa}
+        button.secondary:hover{background:#3a3a5a}
+        button.green{background:#22aa55;color:white}
+        button.green:hover{background:#1c9948}
+        #result{margin-top:18px;padding:16px;background:#0a0a18;border-radius:10px;
+                white-space:pre-wrap;font-family:'SF Mono','Fira Code',monospace;
+                font-size:.85em;display:none;line-height:1.6;border-left:3px solid #333}
+        #result.show{display:block}
+        #result.success{border-left-color:#22aa55}
+        #result.error{border-left-color:#ff4444}
+        #result.info{border-left-color:#4488ff}
+        #status{font-size:.82em;color:#6666aa;margin-top:10px;text-align:center}
+        .helper{font-size:.75em;color:#555;margin-top:4px}
+        .divider{border:0;border-top:1px solid #2a2a4a;margin:20px 0}
+        .footer-text{text-align:center;color:#444;font-size:.7em;margin-top:16px}
+        .prefilled-note{background:#1a1a30;border:1px solid #ffaa0044;border-radius:8px;padding:10px;
+                        font-size:.75em;color:#ffaa00;margin-bottom:10px}
+    </style>
+</head>
+<body>
+<div class="card">
+    <h1>🔍 OSINT <span class="badge">v1.0</span></h1>
+    <p class="subtitle">Telegram Penetration Testing · @ → 📞 &amp; 📞 → @</p>
+
+    <!-- TABS -->
+    <div class="tabs" id="tabBar">
+        <div class="tab active" data-tab="login">🔑 Login</div>
+        <div class="tab" data-tab="username">@ → 📞</div>
+        <div class="tab" data-tab="phone">📞 → @</div>
+    </div>
+
+    <!-- TAB: LOGIN -->
+    <div class="step active" id="step-login">
+        <div class="prefilled-note">
+            🔐 API_ID e API_HASH sono pre-inseriti. Inserisci solo il tuo numero e clicca "Invia codice OTP".
+        </div>
+        <label>API ID</label>
+        <input type="text" id="apiId" value="39796325" readonly style="opacity:0.8;background:#0d0d20">
+        <label>API Hash</label>
+        <input type="text" id="apiHash" value="91276135d520ab85b08b3b166fdeea50" readonly style="opacity:0.8;background:#0d0d20">
+        <label>📱 Il tuo numero (con prefisso)</label>
+        <input type="text" id="loginPhone" placeholder="+393401234567" autocomplete="tel">
+        <button id="btnSendCode" onclick="sendCode()">📲 Invia codice OTP</button>
+        <div id="codeSection" style="display:none;margin-top:4px">
+            <label>✉️ Codice ricevuto su Telegram</label>
+            <input type="text" id="codeInput" placeholder="12345" autocomplete="one-time-code">
+            <button class="green" onclick="verifyCode()">✅ Verifica e connetti</button>
+        </div>
+        <p id="loginStatus"></p>
+        <hr class="divider">
+        <p style="font-size:.75em;color:#555;text-align:center">
+            ⚡ I dati di sessione vengono salvati nel browser.<br>
+            Alla prossima visita inserisci solo numero → clicca Invia codice.
+        </p>
+    </div>
+
+    <!-- TAB: USERNAME → PHONE -->
+    <div class="step" id="step-username">
+        <label>🔍 Username target</label>
+        <input type="text" id="usernameInput" placeholder="@username" autocomplete="off">
+        <button onclick="lookupUsername()">🔍 Cerca</button>
+        <p class="helper">Il numero viene mostrato solo se il target ha la privacy "Everyone".</p>
+    </div>
+
+    <!-- TAB: PHONE → USERNAME -->
+    <div class="step" id="step-phone">
+        <label>📞 Numero di telefono</label>
+        <input type="text" id="phoneInput" placeholder="+393401234567" autocomplete="off">
+        <button onclick="checkPhone()">🔍 Cerca su Telegram</button>
+        <p class="helper">Verifica se un numero è registrato su Telegram e ottiene username/ID.</p>
+    </div>
+
+    <!-- RISULTATI -->
+    <div id="result"></div>
+    <p id="status">🔴 Non connesso</p>
+    <p class="footer-text">✅ Autorizzato — Solo penetration testing su asset di proprietà</p>
+</div>
+
+<div style="margin-top:12px;text-align:center;font-size:.7em;color:#555">
+    🛡️ API_ID e API_HASH sono visibili perché li hai richiesti embedded.<br>
+    Per maggiore sicurezza, usa questo file <strong>offline</strong> (apri da PC, non da GitHub Pages).
+</div>
+
+<script>
+// ===================== STATO =====================
+let client = null;
+let phoneCodeHash = null;
+let loginPhone = '';
+const API_ID = 39796325;
+const API_HASH = '91276135d520ab85b08b3b166fdeea50';
+
+// ===================== TAB SWITCH =====================
+document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+        tab.classList.add('active');
+        document.getElementById('step-' + tab.dataset.tab).classList.add('active');
+    });
+});
+
+function log(msg) { console.log('[OSINT]', msg); }
+
+function showResult(text, type = 'info') {
+    const r = document.getElementById('result');
+    r.textContent = text;
+    r.className = 'show ' + type;
+}
+
+function setStatus(text, color = '#6666aa') {
+    const s = document.getElementById('status');
+    s.textContent = text;
+    s.style.color = color;
+}
+
+// ===================== LOGIN: SEND CODE =====================
+async function sendCode() {
+    loginPhone = document.getElementById('loginPhone').value.trim();
+    if (!loginPhone.startsWith('+')) loginPhone = '+' + loginPhone;
+
+    if (!loginPhone) {
+        showResult('❌ Inserisci il tuo numero di telefono.', 'error');
+        return;
+    }
+
+    const btn = document.getElementById('btnSendCode');
+    btn.disabled = true;
+    btn.textContent = '⏳ Invio in corso...';
+
+    try {
+        log('Init GramJS...');
+        const { TelegramClient } = GramJS;
+
+        let session = new GramJS.sessions.StoreSession('tg_osint');
+        const saved = localStorage.getItem('tg_osint_session');
+        if (saved) {
+            try {
+                session = GramJS.sessions.StoreSession.load(JSON.parse(saved));
+                log('Sessione salvata caricata.');
+            } catch(e) { log('Sessione non valida, nuova.'); }
+        }
+
+        client = new TelegramClient(session, API_ID, API_HASH, {
+            connectionRetries: 5,
+            useWSS: false
+        });
+
+        await client.connect();
+        log('Connesso!');
+
+        if (await client.isUserAuthorized()) {
+            const me = await client.getMe();
+            setStatus('✅ Connesso come @' + (me.username || me.id), '#22aa55');
+            showResult('✅ Già autenticato come @' + (me.username || me.id), 'success');
+            btn.disabled = false;
+            btn.textContent = '📲 Invia codice OTP';
+            return;
+        }
+
+        const result = await client.sendCode(
+            { apiId: API_ID, apiHash: API_HASH },
+            loginPhone
+        );
+        phoneCodeHash = result.phoneCodeHash;
+        log('Codice inviato. Hash: ' + phoneCodeHash);
+
+        document.getElementById('codeSection').style.display = 'block';
+        setStatus('📲 Codice inviato a ' + loginPhone, '#ffaa00');
+        showResult('✅ Codice inviato a ' + loginPhone + '\nControlla Telegram e inserisci il codice qui sopra.', 'success');
+
+    } catch (e) {
+        log('Errore sendCode: ' + e.message);
+        showResult('❌ ' + e.message.slice(0, 200), 'error');
+        setStatus('❌ Errore: ' + e.message.slice(0, 60), '#ff4444');
+    }
+
+    btn.disabled = false;
+    btn.textContent = '📲 Invia codice OTP';
+}
+
+// ===================== LOGIN: VERIFY CODE =====================
+async function verifyCode() {
+    const code = document.getElementById('codeInput').value.trim();
+    if (!code || !client) return;
+
+    const btn = document.querySelector('#codeSection button');
+    btn.disabled = true;
+    btn.textContent = '⏳ Verifica...';
+
+    try {
+        await client.invoke(
+            new GramJS.Api.auth.SignIn({
+                phoneNumber: loginPhone,
+                phoneCodeHash: phoneCodeHash,
+                phoneCode: code
+            })
+        );
+
+        try {
+            const sessionData = await client.session.save();
+            localStorage.setItem('tg_osint_session', JSON.stringify(sessionData));
+            localStorage.setItem('tg_osint_apiId', String(API_ID));
+            localStorage.setItem('tg_osint_apiHash', API_HASH);
+            log('Sessione salvata nel browser.');
+        } catch(e) { log('Salvataggio sessione fallito: ' + e.message); }
+
+        const me = await client.getMe();
+        setStatus('✅ Connesso come @' + (me.username || me.id), '#22aa55');
+        showResult('✅ **Login riuscito!**\n\n👤 @' + (me.username || 'N/A') + '\n🆔 ID: ' + me.id + '\n\nOra usa le schede **@ → 📞** o **📞 → @**', 'success');
+
+        document.getElementById('codeSection').style.display = 'none';
+        document.getElementById('codeInput').value = '';
+
+    } catch (e) {
+        log('Errore verifyCode: ' + e.message);
+
+        if (e.errorMessage === 'SESSION_PASSWORD_NEEDED' || e.message.includes('2FA')) {
+            const pwd = prompt('🔐 Inserisci la password 2FA di Telegram:');
+            if (pwd) {
+                try {
+                    await client.invoke(
+                        new GramJS.Api.account.CheckPassword({
+                            password: new GramJS.Api.InputCheckPasswordSRP({
+                                srpId: 0,
+                                srpB: new Uint8Array(0),
+                            })
+                        })
+                    );
+                    const me = await client.getMe();
+                    setStatus('✅ Connesso con 2FA', '#22aa55');
+                    showResult('✅ **Login con 2FA riuscito!**\n\n👤 @' + (me.username || 'N/A'), 'success');
+                } catch(e2) {
+                    showResult('❌ Password 2FA errata: ' + e2.message.slice(0, 120), 'error');
+                }
+            }
+        } else {
+            showResult('❌ ' + e.message.slice(0, 200), 'error');
+            setStatus('❌ Errore: ' + e.message.slice(0, 60), '#ff4444');
+        }
+    }
+
+    btn.disabled = false;
+    btn.textContent = '✅ Verifica e connetti';
+}
+
+// ===================== USERNAME → PHONE =====================
+async function lookupUsername() {
+    if (!client || !client.connected) {
+        showResult('❌ Prima effettua il login (scheda Login)', 'error');
+        return;
+    }
+
+    const username = document.getElementById('usernameInput').value.trim().replace(/^@/, '');
+    if (!username) {
+        showResult('❌ Inserisci uno username', 'error');
+        return;
+    }
+
+    showResult('🔍 Cerco @' + username + '...', 'info');
+    setStatus('🔍 Ricerca in corso...', '#4488ff');
+
+    try {
+        const result = await client.invoke(
+            new GramJS.Api.users.GetFullUser({ id: '@' + username })
+        );
+
+        const user = result.users[0];
+        const full = result.fullUser;
+
+        let out = `👤 **@${user.username || 'N/A'}**\n`;
+        out += `🆔 **ID:** ${user.id}\n`;
+        out += `📛 **Nome:** ${user.firstName || ''} ${user.lastName || ''}\n`;
+        out += `🤝 **Contatto:** ${full.contact ? 'Sì' : 'No'}\n`;
+        out += `✅ **Verificato:** ${user.verified ? 'Sì' : 'No'}\n`;
+
+        if (full.phone) {
+            out += `📞 **Telefono:** ${full.phone}\n`;
+            showResult(out, 'success');
+            setStatus('✅ Numero trovato!', '#22aa55');
+        } else {
+            out += `📞 **Telefono:** ❌ Non disponibile (privacy ristretta)\n`;
+            out += `\n💡 Il numero è visibile solo se il target ha impostato la privacy su "Tutti".`;
+            showResult(out, 'info');
+            setStatus('ℹ️ Numero non esposto', '#4488ff');
+        }
+
+        if (full.about) out += `📝 **Bio:** ${full.about}\n`;
+        if (full.commonChatsCount > 0) out += `🔄 **Chat comuni:** ${full.commonChatsCount}\n`;
+        showResult(out, full.phone ? 'success' : 'info');
+
+    } catch (e) {
+        log('Errore lookupUsername: ' + e.message);
+        if (e.errorMessage === 'USERNAME_NOT_OCCUPIED') {
+            showResult('❌ **Username non trovato** — nessun account Telegram con questo username.', 'error');
+            setStatus('❌ Username inesistente', '#ff4444');
+        } else if (e.errorMessage === 'FLOOD_WAIT') {
+            showResult('⏳ **Rate limited** — attendi qualche minuto.', 'error');
+            setStatus('⏳ Rate limit', '#ffaa00');
+        } else {
+            showResult('❌ ' + e.message.slice(0, 200), 'error');
+            setStatus('❌ Errore', '#ff4444');
+        }
+    }
+}
+
+// ===================== PHONE → USERNAME =====================
+async function checkPhone() {
+    if (!client || !client.connected) {
+        showResult('❌ Prima effettua il login (scheda Login)', 'error');
+        return;
+    }
+
+    let phone = document.getElementById('phoneInput').value.trim().replace(/[\s\-\(\)]/g, '');
+    if (!phone.startsWith('+')) phone = '+' + phone;
+
+    if (!phone || phone.length < 8) {
+        showResult('❌ Inserisci un numero valido (es. +393401234567)', 'error');
+        return;
+    }
+
+    showResult('📞 Verifico ' + phone + '...', 'info');
+    setStatus('🔍 Ricerca in corso...', '#4488ff');
+
+    try {
+        const check = await client.invoke(
+            new GramJS.Api.contacts.CheckPhoneNumber({ phoneNumber: phone })
+        );
+
+        let out = `📞 **${phone}**\n`;
+
+        if (!check.phoneRegistered) {
+            out += `❌ **Non registrato su Telegram**`;
+            showResult(out, 'error');
+            setStatus('❌ Numero non registrato', '#ff4444');
+            return;
+        }
+
+        out += `✅ **Registrato su Telegram**\n`;
+
+        const imported = await client.invoke(
+            new GramJS.Api.contacts.ImportContacts({
+                contacts: [new GramJS.Api.InputPhoneContact({
+                    clientId: Math.floor(Math.random() * 1000000),
+                    phone: phone,
+                    firstName: '',
+                    lastName: ''
+                })]
+            })
+        );
+
+        if (imported.users.length > 0) {
+            const u = imported.users[0];
+            out += `👤 **Username:** @${u.username || 'N/A'}\n`;
+            out += `🆔 **ID:** ${u.id}\n`;
+            out += `📛 **Nome:** ${u.firstName || ''} ${u.lastName || ''}\n`;
+
+            try {
+                await client.invoke(
+                    new GramJS.Api.contacts.DeleteContacts({ id: [u.id] })
+                );
+            } catch(e) { log('Cleanup contatto fallito: ' + e.message); }
+        }
+
+        showResult(out, 'success');
+        setStatus('✅ Trovato!', '#22aa55');
+
+    } catch (e) {
+        log('Errore checkPhone: ' + e.message);
+        if (e.errorMessage === 'PHONE_NUMBER_INVALID') {
+            showResult('❌ **Numero non valido** — usa formato internazionale (+39...).', 'error');
+        } else if (e.errorMessage === 'FLOOD_WAIT') {
+            showResult('⏳ **Rate limited** — attendi qualche minuto.', 'error');
+            setStatus('⏳ Rate limit', '#ffaa00');
+        } else {
+            showResult('❌ ' + e.message.slice(0, 200), 'error');
+            setStatus('❌ Errore', '#ff4444');
+        }
+    }
+}
+
+// ===================== AUTO-RECONNECT =====================
+(async function autoRestore() {
+    const savedSession = localStorage.getItem('tg_osint_session');
+    if (savedSession) {
+        log('Tentativo ripristino sessione...');
+        try {
+            const { TelegramClient } = GramJS;
+            const session = GramJS.sessions.StoreSession.load(JSON.parse(savedSession));
+            client = new TelegramClient(session, API_ID, API_HASH, {
+                connectionRetries: 3,
+                useWSS: false
+            });
+            await client.connect();
+            if (await client.isUserAuthorized()) {
+                const me = await client.getMe();
+                setStatus('✅ Sessione ripristinata — @' + (me.username || me.id), '#22aa55');
+                showResult('✅ **Sessione ripristinata!**\n\n👤 @' + (me.username || me.id) + '\n\nPronto per le ricerche.', 'success');
+            }
+        } catch(e) {
+            log('Ripristino sessione fallito: ' + e.message);
+            localStorage.removeItem('tg_osint_session');
+        }
+    }
+})();
+</script>
+</body>
+</html>
